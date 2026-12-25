@@ -15,6 +15,8 @@ export const awake = (on: boolean) => { if (native)  quiet(on ? KeepAwake.keepAw
 
 /** Hora y batería en blanco sobre fotos oscuras, en negro sobre fondo claro. */
 export const darkTop = (on: boolean) => { if (native) quiet(StatusBar.setStyle({ style: on ? Style.Dark : Style.Light })); };
+/** La app ocupa toda la pantalla, también detrás de la barra de estado. */
+export const fullScreen = () => { if (native) quiet(StatusBar.setOverlaysWebView({ overlay: true })); };
 
 export async function askNotifications() {
   if (!native) return false;

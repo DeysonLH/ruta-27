@@ -34,7 +34,7 @@ def fail(m):
 
 print(adb('install', 'Cumbre.apk')); adb('logcat', '-c')
 print(adb('shell', 'am', 'start', '-W', '-n', f'{P}/.MainActivity')); time.sleep(8); shot()
-tap('Usar sin código'); shot(); tap('Continuar'); tap('Activar avisos'); shot(); tap('Allow'); time.sleep(2); shot()
+tap('Usar sin código'); shot(); tap('Continuar'); tap('Activar avisos'); shot(); tap('Allow', exact=True); time.sleep(2); shot()
 tap('Sesión libre'); tap('Iniciar', exact=True); time.sleep(3); shot()
 alarms = adb('shell', 'dumpsys', 'alarm'); mine = [l.strip() for l in alarms.splitlines() if P in l and 'RTC' in l]
 print('ALARMAS:', *mine[:6], sep='\n')
