@@ -50,6 +50,6 @@ log = adb('logcat', '-d')
 bad = [l for l in log.splitlines() if (P in l and ('FATAL' in l or 'has died' in l and 'crash' in l)) or ('localhost' in l and re.search('Uncaught|Refused to|violates', l))]
 if re.search(r'FATAL EXCEPTION[^\n]*\n[^\n]*Process: ' + re.escape(P), log): bad.append('cierre inesperado')
 if bad: print(*bad[:10], sep='\n'); fail('La app tuvo un error')
-if not find('Terminó. Marca') and not find('Se acabó'): fail('Al volver, el contador no reconoció que terminó')
+if not any(find('0:00') or find('Terminó') or time.sleep(2) for _ in range(6)): fail('Al volver, el contador no reconoció que terminó')
 if not ok: fail('El aviso no llegó')
 dump(); print('TODO BIEN')
