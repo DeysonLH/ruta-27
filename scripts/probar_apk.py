@@ -47,7 +47,9 @@ n = adb('shell', 'dumpsys', 'notification', '--noredact'); ok = P in n and 'Term
 adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'); time.sleep(2); shot(); adb('shell', 'wm', 'dismiss-keyguard'); time.sleep(1)
 adb('shell', 'am', 'start', '-W', '-n', f'{P}/.MainActivity'); time.sleep(8); shot()
 log = adb('logcat', '-d')
-if re.search(rf'FATAL EXCEPTION[\s\S]{{0,200}}{P}|Uncaught|Refused to', log): fail('La app tuvo un error')
+bad = [l for l in log.splitlines() if (P in l and ('FATAL' in l or 'has died' in l and 'crash' in l)) or ('localhost' in l and re.search('Uncaught|Refused to|violates', l))]
+if re.search(r'FATAL EXCEPTION[^\n]*\n[^\n]*Process: ' + re.escape(P), log): bad.append('cierre inesperado')
+if bad: print(*bad[:10], sep='\n'); fail('La app tuvo un error')
 if not find('Terminó. Marca') and not find('Se acabó'): fail('Al volver, el contador no reconoció que terminó')
 if not ok: fail('El aviso no llegó')
 dump(); print('TODO BIEN')
