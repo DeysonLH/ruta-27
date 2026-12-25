@@ -6,6 +6,10 @@ App personal para Android que une dos cosas que suelen ir separadas: **finanzas*
 
 ![Pantallas con datos de demostración](docs/pantallas.jpg)
 
+## Descargar
+
+[Cumbre.apk para Android 8 o más](https://github.com/DeysonLH/ruta-27/raw/descargas/Cumbre.apk)
+
 ## Qué hace
 
 **Dinero**
