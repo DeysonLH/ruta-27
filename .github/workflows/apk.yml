@@ -1,0 +1,61 @@
+name: APK
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'public/plan.bin']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: apk
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm test
+      - run: npm run android
+      - name: Llave de firma
+        env:
+          LLAVE_APK: ${{ secrets.LLAVE_APK }}
+        run: |
+          if [ -n "$LLAVE_APK" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in firma/cumbre.keystore.enc -out "$RUNNER_TEMP/cumbre.keystore" -pass env:LLAVE_APK
+            echo "FIRMADO=si" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin LLAVE_APK solo se compila y prueba, no se publica"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/cumbre.keystore" -storetype PKCS12 -alias cumbre -keyalg RSA -keysize 2048 -validity 2 -storepass solo-prueba -keypass solo-prueba -dname "CN=Prueba"
+          fi
+      - name: Compilar
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE_FILE: ${{ runner.temp }}/cumbre.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.LLAVE_APK || 'solo-prueba' }}
+        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon --stacktrace
+      - run: cp android/app/build/outputs/apk/release/app-release.apk Cumbre.apk
+      - name: Acelerar el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Probar en un emulador de Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: bash scripts/probar-apk.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas, path: capturas/ }
+      - name: Publicar
+        if: env.FIRMADO == 'si'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release create "v1.0.${{ github.run_number }}" Cumbre.apk --title "Cumbre 1.0.${{ github.run_number }}" --notes "Descarga Cumbre.apk y ábrelo en tu Android."
