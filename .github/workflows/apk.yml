@@ -56,3 +56,11 @@ jobs:
         if: env.FIRMADO == 'si'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh release create "v1.0.${{ github.run_number }}" Cumbre.apk --title "Cumbre 1.0.${{ github.run_number }}" --notes "Descarga Cumbre.apk y ábrelo en tu Android."
+      - name: Dejar listo para firmar fuera de GitHub
+        if: env.FIRMADO != 'si'
+        run: |
+          mkdir "$RUNNER_TEMP/salida" && cp Cumbre.apk "$RUNNER_TEMP/salida/por-firmar.apk"
+          cp "$(ls -d "$ANDROID_HOME"/build-tools/*/lib/apksigner.jar | sort -V | tail -1)" "$RUNNER_TEMP/salida/"
+          cd "$RUNNER_TEMP/salida" && git init -qb por-firmar && git add . 
+          git -c user.name=github-actions -c user.email=actions@github.com commit -qm "Compilación ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" por-firmar
