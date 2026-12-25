@@ -3,14 +3,14 @@ import { useEffect, useMemo } from 'react';
 import * as E from '../lib/engine';
 import { focusPhoto } from '../lib/covers';
 import { awake, darkTop, success, thump } from '../lib/device';
-import { dayOf, useApp, useRows } from '../lib/store';
+import { dayOf, useApp, usePlan, useRows } from '../lib/store';
 import { clock, hhmm, minuteOf, planDay } from '../lib/time';
 import { motion, Press } from '../ui/kit';
 import { back, sheet, toast, useNow } from '../ui/state';
 import { begin, end } from './actions';
 
 export function Foco() {
-  const now = useNow(250); const day = planDay(now); const db = useApp((s) => s.db); const plan = useApp((s) => s.plan); const setDay = useApp((s) => s.setDay); const customs = useRows('custom');
+  const now = useNow(250); const day = planDay(now); const db = useApp((s) => s.db); const plan = usePlan(); const setDay = useApp((s) => s.setDay); const customs = useRows('custom');
   const st = dayOf(db, day); const a = st.active;
   const real = useMemo(() => E.realBlocks(E.planBlocks(plan, day, customs), st), [plan, day, customs, st]);
   const block = a ? real.find((b) => b.id === a.blockId) : undefined; const over = !!a && now >= a.endsAt; const rest = a ? E.runningPause(a, now) : null; const resting = !!rest;
@@ -43,5 +43,5 @@ export function Foco() {
             <Press className="btn vidrio" onClick={() => sheet({ t: 'fin' })}><Stop size={18} weight="fill" />Terminar bloque</Press></>}
     </div>
   </motion.div>;
-  function finish(ok: boolean) { end(ok); const n = next[0]; if (n && !n.fixed && n.start - minuteOf(Date.now(), day) <= 0) setTimeout(() => toast(`Toca ${n.title.split(':')[0]}`, () => begin(n.id), 'Iniciar'), 400); }
+  function finish(ok: boolean) { end(ok); const n = next[0]; if (n && a!.kind !== 'proyecto' && !n.fixed && n.start - minuteOf(Date.now(), day) <= 0) setTimeout(() => toast(`Toca ${n.title.split(':')[0]}`, () => begin(n.id), 'Iniciar'), 400); }
 }

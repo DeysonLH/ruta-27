@@ -1,13 +1,13 @@
 import { CaretLeft, CaretRight, Check, Flag, Plus } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import * as E from '../lib/engine';
-import { dayOf, useApp, useRows } from '../lib/store';
+import { dayOf, useApp, usePlan, useRows } from '../lib/store';
 import { addDays, cap, hhmm, longDay, minuteOf, monday, monthTitle, parseDay, planDay, span, WEEK } from '../lib/time';
 import { Empty, KindIcon, motion, Press, spring } from '../ui/kit';
 import { sheet, useNow, useScroll } from '../ui/state';
 
 export function Horario() {
-  const now = useNow(15_000); const today = planDay(now); const plan = useApp((s) => s.plan); const db = useApp((s) => s.db); const customs = useRows('custom');
+  const now = useNow(15_000); const today = planDay(now); const plan = usePlan(); const db = useApp((s) => s.db); const customs = useRows('custom');
   const first = plan ? Object.keys(plan.days)[0] : null;
   const [day, setDay] = useState(() => (first && today < first ? first : today)); const [dir, setDir] = useState(0); const ref = useScroll('horario');
   const pick = (d: string) => { setDir(Math.sign(d.localeCompare(day))); setDay(d); ref.current?.scrollTo({ top: 0, behavior: 'smooth' }); };

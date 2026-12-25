@@ -1,4 +1,5 @@
 import type { Active, Block, Custom, DayState, Log, PlanFile, Row } from './types';
+import { jobAt, jobBlocks } from './job';
 import { minuteOf, timeAt } from './time';
 
 /** Reglas del horario. Todo se calcula con horas guardadas, nunca con un contador:
@@ -11,7 +12,8 @@ export const emptyDay = (): DayState => ({ offset: 0, trims: {}, active: null, l
 
 export function planBlocks(plan: PlanFile | null, day: string, customs: Row<Custom>[] = []): Block[] {
   const s = (i: number) => plan!.strs[i];
-  const base: Block[] = (plan?.days[day] ?? []).map((b) => ({
+  const job = jobAt(plan?.jobs, day);
+  const base: Block[] = job ? jobBlocks(plan, job, day) : (plan?.days[day] ?? []).map((b) => ({
     id: `${b.k}-${b.s}`, start: b.s, end: b.e, title: s(b.t), kind: b.k,
     steps: b.p.map(([from, to, t, sub]) => ({ from, to, text: s(t), sub: sub.map(s) })),
     today: b.h.map(s), notes: b.n.map(s), goal: b.g >= 0 ? s(b.g) : '',
@@ -22,6 +24,10 @@ export function planBlocks(plan: PlanFile | null, day: string, customs: Row<Cust
   return [...base, ...own].sort((a, b) => a.start - b.start || a.end - b.end);
 }
 
+/** La jornada es un muro: un atraso de la mañana no empuja lo que viene después de trabajar. */
+const shiftOf = (blocks: Block[], st: DayState, b: Block) =>
+  blocks.some((x) => x.fixed && x.kind === 'trabajo' && x.start <= b.start && x.start >= (st.since ?? 0)) ? 0 : st.offset;
+
 /** Horario real de hoy: lo planeado, más lo que se corrió, menos lo recortado. Las citas no se mueven. */
 export function realBlocks(blocks: Block[], st: DayState): Block[] {
   let cut = 0;
@@ -31,8 +37,8 @@ export function realBlocks(blocks: Block[], st: DayState): Block[] {
     const done = st.logs.find((l) => l.blockId === b.id);
     if ((done && i !== from) || b.start < (st.since ?? 0)) return [b];
     const trim = Math.min(st.trims[b.id] ?? 0, b.end - b.start);
-    const start = b.start + st.offset - cut; cut += trim;
-    const end = b.end + st.offset - cut;
+    const move = shiftOf(blocks, st, b); const start = b.start + move - cut; cut += trim;
+    const end = b.end + move - cut;
     return end - start <= 0 ? [] : [{ ...b, start, end }];
   }).sort((a, b) => a.start - b.start);
 }
@@ -52,7 +58,7 @@ export function currentBlock(real: Block[], st: DayState, min: number): { block:
 export const upcoming = (real: Block[], st: DayState, after: Block, n = 3) =>
   real.filter((b) => b.id !== after.id && !isClosed(st, b.id) && b.start >= after.start).slice(0, n);
 
-export const lateness = (planned: Block, st: DayState, min: number) => Math.max(0, Math.round(min - (planned.start + (planned.fixed ? 0 : st.offset))));
+export const lateness = (blocks: Block[], b: Block, st: DayState, min: number) => Math.max(0, Math.round(min - (b.start + (b.fixed ? 0 : shiftOf(blocks, st, b)))));
 
 /** Empieza un bloque. mode 'shift' corre todo el día; 'clock' respeta la hora de fin y no mueve nada. */
 export function startBlock(day: string, blocks: Block[], st: DayState, id: string, now: number, mode: 'shift' | 'clock'): DayState {
@@ -110,7 +116,7 @@ export function bedtimeFix(blocks: Block[], st: DayState, bedtime: number) {
   let over = Math.round(last.end - bedtime);
   if (over < 5) return null;
   const trims: Record<string, number> = { ...st.trims }; const cuts: { title: string; min: number; whole: boolean }[] = [];
-  for (const name of ['Inglés 3', 'parte 2']) {
+  for (const name of ['Inglés 3', 'Noche:', 'parte 2']) {
     const b = blocks.find((x) => x.title.includes(name) && !isClosed(st, x.id) && st.active?.blockId !== x.id);
     if (!b || over <= 0) continue;
     const len = b.end - b.start - (trims[b.id] ?? 0);

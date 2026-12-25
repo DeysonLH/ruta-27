@@ -1,6 +1,6 @@
 {
   "name": "cumbre",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "App personal: finanzas, metas de ahorro y horario con temporizador. Funciona sin internet.",

@@ -1,11 +1,11 @@
 import { Preferences } from '@capacitor/preferences';
 import { create } from 'zustand';
-import type { DayState, Db, PlanFile, Rec, Row, Settings, TableName, Tables } from './types';
+import type { DayState, Db, Job, PlanFile, Rec, Row, Settings, TableName, Tables } from './types';
 import { emptyDay } from './engine';
 
 const TABLES: TableName[] = ['account', 'category', 'tx', 'recurring', 'goal', 'goalMove', 'debt', 'day', 'custom', 'settings'];
 export const emptyDb = () => Object.fromEntries(TABLES.map((t) => [t, {}])) as unknown as Db;
-export const defaults: Settings = { name: '', usdRate: null, usdRateAt: null, split: {}, notifyBlocks: true, notifyBills: true, bedtime: 1410 };
+export const defaults: Settings = { name: '', usdRate: null, usdRateAt: null, split: {}, notifyBlocks: true, notifyBills: true, bedtime: 1410, jobs: [] };
 
 export interface Link { url: string; key: string; invite: string; planKey: string }
 export interface SyncInfo { email: string | null; pushed: number; pulled: string; at: number | null; error: string | null }
@@ -42,6 +42,15 @@ export function rows<K extends TableName>(db: Db, t: K): Row<Tables[K]>[] {
 export const useRows = <K extends TableName>(t: K) => useApp((s) => rows(s.db, t));
 export const getSettings = (db: Db): Settings => { const r = db.settings.main; if (!r) return defaults; let c = cache.get(r); if (!c) { c = { ...defaults, ...r.d }; cache.set(r, c as object); } return c as Settings; };
 export const useSettings = () => useApp((s) => getSettings(s.db));
+const BLANK: PlanFile = { v: 0, strs: [], days: {}, milestones: {}, seed: { name: '', goals: [], categories: [] } };
+let mix: { plan: PlanFile | null; jobs: Job[]; out: PlanFile | null } | null = null;
+/** El plan de búsqueda más los trabajos registrados. Devuelve el mismo objeto mientras nada cambie. */
+export function planOf(s: { plan: PlanFile | null; db: Db }): PlanFile | null {
+  const { jobs } = getSettings(s.db);
+  if (!mix || mix.plan !== s.plan || mix.jobs !== jobs) mix = { plan: s.plan, jobs, out: jobs.length ? { ...(s.plan ?? BLANK), jobs } : s.plan };
+  return mix.out;
+}
+export const usePlan = () => useApp(planOf);
 const EMPTY = emptyDay();
 export const dayOf = (db: Db, day: string) => { const r = db.day[day]; return r && !r.x ? r.d : EMPTY; };
 

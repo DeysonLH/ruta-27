@@ -15,6 +15,7 @@ import { Foco } from './screens/Foco';
 import { Horario } from './screens/Horario';
 import { Hoy } from './screens/Hoy';
 import { Meta, Metas } from './screens/Metas';
+import { Trabajo } from './screens/Trabajo';
 import { Sheets } from './screens/Sheets';
 
 const NAV: [Tab, string, typeof House][] = [['hoy', 'Hoy', House], ['horario', 'Horario', CalendarBlank], ['dinero', 'Dinero', Wallet], ['metas', 'Metas', Mountains]];
@@ -38,7 +39,7 @@ export function App() {
   return <MotionConfig reducedMotion="user">
     <AnimatePresence initial={false} custom={dir}><motion.main key={tab} custom={dir} variants={{ in: (d: number) => ({ x: `${d * 28}%`, opacity: 0 }), on: { x: 0, opacity: 1 }, out: (d: number) => ({ x: `${d * -18}%`, opacity: 0 }) }} initial="in" animate="on" exit="out" transition={{ x: { type: 'spring', stiffness: 380, damping: 40 }, opacity: { duration: 0.16 } }} style={{ position: 'absolute', inset: 0 }}><View /></motion.main></AnimatePresence>
     <nav className="nav" aria-label="Secciones"><div>{NAV.map(([id, l, I]) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => useUi.getState().go(id)}>{tab === id && <motion.i layoutId="nav" transition={spring} />}<I size={22} weight={tab === id ? 'fill' : 'regular'} /><span>{l}</span></button>)}</div><Press className="mas" label="Agregar" onClick={() => sheet({ t: 'crear' })}><Plus size={26} /></Press></nav>
-    <AnimatePresence>{layers.map((l) => l.t === 'foco' ? <Foco key="foco" /> : <motion.div key={l.t} className="capa" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 340, damping: 38 }}>{l.t === 'progreso' ? <Progreso /> : l.t === 'ajustes' ? <Ajustes /> : <Meta id={l.id} />}</motion.div>)}</AnimatePresence>
+    <AnimatePresence>{layers.map((l) => l.t === 'foco' ? <Foco key="foco" /> : <motion.div key={l.t} className="capa" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ type: 'spring', stiffness: 340, damping: 38 }}>{l.t === 'progreso' ? <Progreso /> : l.t === 'ajustes' ? <Ajustes /> : l.t === 'trabajo' ? <Trabajo /> : <Meta id={l.id} />}</motion.div>)}</AnimatePresence>
     <Sheets />
     <AnimatePresence>{toast && <motion.div key={toast.k} className="aviso" role="status" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={spring}><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo!(); useUi.setState({ toast: null }); }}>{toast.label}</button>}</motion.div>}</AnimatePresence>
   </MotionConfig>;

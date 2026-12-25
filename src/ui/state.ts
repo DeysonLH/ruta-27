@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { planDay } from '../lib/time';
 
 export type Tab = 'hoy' | 'horario' | 'dinero' | 'metas';
-export type Layer = { t: 'foco' } | { t: 'progreso' } | { t: 'ajustes' } | { t: 'meta'; id: string };
+export type Layer = { t: 'foco' } | { t: 'progreso' } | { t: 'ajustes' } | { t: 'trabajo' } | { t: 'meta'; id: string };
 export type SheetName =
   | { t: 'mov'; type?: 'expense' | 'income' | 'transfer'; id?: string; accountId?: string } | { t: 'cuenta'; id?: string } | { t: 'apartado'; id?: string; type?: 'expense' | 'income' }
   | { t: 'fijo'; id?: string } | { t: 'meta'; id?: string } | { t: 'aporte'; id: string; sign: 1 | -1 } | { t: 'deuda'; id?: string } | { t: 'abono'; id: string }
-  | { t: 'cita'; id?: string; date?: string } | { t: 'bloque'; day: string; id: string } | { t: 'tarde'; id: string; late: number } | { t: 'libre' } | { t: 'fin' } | { t: 'reparto' } | { t: 'respaldo' } | { t: 'crear' };
+  | { t: 'cita'; id?: string; date?: string } | { t: 'bloque'; day: string; id: string } | { t: 'tarde'; id: string; late: number } | { t: 'libre' } | { t: 'fin' } | { t: 'reparto' } | { t: 'respaldo' } | { t: 'rubrica'; day: string; at: number } | { t: 'crear' };
 interface Ui { tab: Tab; dir: number; layers: Layer[]; sheet: SheetName | null; toast: { text: string; undo?: () => void; label: string; k: number } | null; money: string; go: (t: Tab) => void }
 const ORDER: Tab[] = ['hoy', 'horario', 'dinero', 'metas'];
 export const useUi = create<Ui>((set, get) => ({

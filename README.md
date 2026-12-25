@@ -23,6 +23,8 @@ App personal para Android que une dos cosas que suelen ir separadas: **finanzas*
 - Si empiezas tarde, el día se corre. Si eso te acuesta tarde, propone qué recortar.
 - Pausas de 2, 3 o 5 minutos, una cada 45, que no mueven el horario.
 - Avisos exactos con el celular bloqueado.
+- «Conseguí trabajo»: dices tu jornada y rehace el horario completo, con lo que quieras mantener. Avisa si las clases chocan con la salida.
+- Rúbrica de código con IA: 10 criterios de 0 a 2 al terminar cada sesión, con el punto más flojo y cómo subirlo.
 
 ## Decisiones técnicas
 
@@ -32,6 +34,7 @@ App personal para Android que une dos cosas que suelen ir separadas: **finanzas*
 | `0.1 + 0.2` no da `0.3` | Todo el dinero se guarda en céntimos enteros |
 | Usarla sin internet | El celular manda; la nube recibe cambios y gana el más reciente |
 | Repositorio público, datos privados | Seguridad por fila en Postgres, registro cerrado con código de un solo uso y horario cifrado con AES-256-GCM |
+| Cada jornada laboral es distinta | El horario con trabajo se calcula con reglas, no se guarda día por día; una prueba recorre miles de combinaciones buscando choques |
 | Excel ejecuta fórmulas de un CSV | Los textos que empiezan con `=`, `+`, `-` o `@` se neutralizan |
 
 React 19, TypeScript, Vite, Capacitor, Motion, Zustand, Supabase y GitHub Actions.

@@ -3,14 +3,14 @@ import { useMemo } from 'react';
 import * as E from '../lib/engine';
 import { cover } from '../lib/covers';
 import { goalPace, goalSaved, money, moneyShort, nextDue, wealth } from '../lib/money';
-import { dayOf, rows, useApp, useRows, useSettings } from '../lib/store';
-import { addDays, clock, daysBetween, hhmm, longDay, minuteOf, monday, planDay, isoDay, span } from '../lib/time';
+import { dayOf, planOf, rows, useApp, usePlan, useRows, useSettings } from '../lib/store';
+import { addDays, clock, daysBetween, hhmm, longDay, minuteOf, monday, planDay, isoDay, shortDay, span } from '../lib/time';
 import { Bar, Empty, KindIcon, Money, Press } from '../ui/kit';
 import { open, sheet, useNow, useScroll, useUi } from '../ui/state';
 import { begin } from './actions';
 
 export function weekTotals(day: string) {
-  const { db, plan } = useApp.getState(); const m = monday(day); const customs = rows(db, 'custom');
+  const { db } = useApp.getState(); const plan = planOf(useApp.getState()); const m = monday(day); const customs = rows(db, 'custom');
   const list = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(m, i); const st = dayOf(db, d); const work = E.planBlocks(plan, d, customs).filter((b) => b.kind !== 'rutina');
     return { d, planned: work.reduce((n, b) => n + b.end - b.start, 0), done: st.logs.filter((l) => l.kind !== 'rutina').reduce((n, l) => n + l.minutes, 0) };
@@ -19,14 +19,15 @@ export function weekTotals(day: string) {
 }
 export function Hoy() {
   const now = useNow(1000); const today = planDay(now); const ref = useScroll('hoy');
-  const db = useApp((s) => s.db); const plan = useApp((s) => s.plan); const set = useSettings();
+  const db = useApp((s) => s.db); const plan = usePlan(); const set = useSettings();
   const accounts = useRows('account'), txs = useRows('tx'), moves = useRows('goalMove'), goals = useRows('goal'), fixed = useRows('recurring'), customs = useRows('custom');
   const w = useMemo(() => wealth(accounts, txs, moves, set.usdRate), [accounts, txs, moves, set.usdRate]);
   const blocks = useMemo(() => E.planBlocks(plan, today, customs), [plan, today, customs]);
   const st = dayOf(db, today); const real = useMemo(() => E.realBlocks(blocks, st), [blocks, st]);
   const min = minuteOf(now, today); const cur = E.currentBlock(real, st, min); const fix = E.bedtimeFix(blocks, st, set.bedtime);
   const days = plan ? Object.keys(plan.days) : []; const first = days[0], last = days.at(-1);
-  const note = !first ? 'A tu ritmo' : today < first ? `Faltan ${daysBetween(today, first)} ${daysBetween(today, first) === 1 ? 'día' : 'días'}` : today <= last! ? `Día ${daysBetween(first, today) + 1} de ${daysBetween(first, last!) + 1}` : 'Plan completado';
+  const job = set.jobs.find((x) => (!x.to || x.to >= today)) ?? null;
+  const note = job && job.from <= today ? `Semana ${Math.floor(daysBetween(job.from, today) / 7) + 1} en tu trabajo` : job ? `${daysBetween(today, job.from)} ${daysBetween(today, job.from) === 1 ? 'día' : 'días'} para tu trabajo` : !first ? 'A tu ritmo' : today < first ? `Faltan ${daysBetween(today, first)} ${daysBetween(today, first) === 1 ? 'día' : 'días'}` : today <= last! ? `Día ${daysBetween(first, today) + 1} de ${daysBetween(first, last!) + 1}` : 'Plan completado';
   const h = new Date(now).getHours(); const hi = h < 5 || h >= 19 ? 'Buenas noches,' : h < 12 ? 'Buenos días,' : 'Buenas tardes,';
   const week = useMemo(() => weekTotals(today), [today, db.day, plan, customs]);
   const cal = isoDay(new Date(now)); const bills = fixed.map((r) => ({ r, n: nextDue(r, cal) })).filter((x) => x.n.days <= 7).sort((a, b) => a.n.days - b.n.days);
@@ -69,6 +70,8 @@ export function Hoy() {
       <div className="fila entre"><span className="t2">Esta semana</span><CaretRight size={18} /></div>
       <p style={{ margin: '8px 0 12px' }}><b className="num" style={{ fontSize: 28, fontWeight: 650 }}>{span(week.done)}</b>{week.planned > 0 && <span className="suave"> de {span(week.planned)}</span>}</p>{week.planned > 0 && <Bar v={week.done / week.planned} />}
     </Press></section>}
+
+    <section className="sec"><Press className="foto" style={{ width: '100%', height: 132, padding: 18, textAlign: 'left', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', borderRadius: 22 }} onClick={() => open({ t: 'trabajo' })}><img src={cover('torre')} alt="" /><b style={{ fontSize: 21, fontWeight: 650, letterSpacing: '-.02em' }}>{job ? 'Tu trabajo' : 'Conseguí trabajo'}</b><span className="suave">{job ? `${job.days.length} días, de ${hhmm(job.start)} a ${hhmm(job.end)}${job.from > today ? `, desde el ${shortDay(job.from)}` : ''}` : 'Tu horario se rehace en un minuto'}</span></Press></section>
 
     <section className="sec"><div className="fila entre"><h2 className="t2">Tus metas</h2><Press className="chico" style={{ minHeight: 40 }} onClick={() => useUi.getState().go('metas')}>Ver todas</Press></div>
       <div className="riel">{[...goals].sort((a, b) => a.order - b.order).map((g) => { const s = goalSaved(g.id, moves); const p = goalPace(g, s, cal); return <Press key={g.id} className="foto" style={{ width: 226, height: 178, padding: 14, textAlign: 'left', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', borderRadius: 22 }} onClick={() => open({ t: 'meta', id: g.id })}><img src={cover(g.cover)} alt="" /><b style={{ fontWeight: 600, fontSize: 17 }}>{g.name}</b><span className="suave chico" style={{ margin: '2px 0 9px' }}>{moneyShort(s)}{g.target ? ` de ${moneyShort(g.target)}` : ' ahorrados'}</span>{p && <Bar v={p.pct} />}</Press>; })}

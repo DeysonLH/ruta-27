@@ -4,7 +4,8 @@ import * as E from '../lib/engine';
 import { cover, COVERS, KIND_NAME, shrink } from '../lib/covers';
 import { success } from '../lib/device';
 import { balances, debtLeft, goalSaved, money, moneyShort, sign, splitIncome, toCents, toPen, wealth } from '../lib/money';
-import { dayOf, uid, useApp, useRows, useSettings } from '../lib/store';
+import { dayOf, uid, useApp, usePlan, useRows, useSettings } from '../lib/store';
+import { level, RUBRIC, score, target } from '../lib/rubric';
 import { createAccount, signIn, signOut, syncNow } from '../lib/sync';
 import type { Currency, Tx } from '../lib/types';
 import { hhmm, isoDay, longDay, minuteOf, pad, planDay, span } from '../lib/time';
@@ -109,19 +110,19 @@ function Cita({ id, date }: { id?: string; date?: string }) {
     <Err e={err} /><Press className="btn" style={{ marginTop: 14 }} onClick={save}>Guardar cita</Press>{old && <Kill text="Borrar cita" on={() => { app.del('custom', id!); close(); }} />}</>;
 }
 function Bloque({ day, id }: { day: string; id: string }) {
-  const db = useApp((s) => s.db), plan = useApp((s) => s.plan); const customs = useRows('custom'); const st = dayOf(db, day); const all = E.planBlocks(plan, day, customs); const b = E.realBlocks(all, st).find((x) => x.id === id) ?? all.find((x) => x.id === id); if (!b) return null;
+  const db = useApp((s) => s.db), plan = usePlan(); const customs = useRows('custom'); const st = dayOf(db, day); const all = E.planBlocks(plan, day, customs); const b = E.realBlocks(all, st).find((x) => x.id === id) ?? all.find((x) => x.id === id); if (!b) return null;
   const now = Date.now(); const isToday = day === planDay(now); const log = st.logs.find((l) => l.blockId === id); const off = st.skipped.includes(id); const step = isToday ? E.stepNow(b, day, now).index : -1;
   return <><p className="suave" style={{ marginTop: 6 }}>{isToday ? 'Hoy' : longDay(day)}, de {hhmm(b.start)} a {hhmm(b.end)} ({span(b.end - b.start)})</p>
-    {log && <div className="tarjeta" style={{ marginTop: 14, background: 'var(--salvia)' }}>{span(log.minutes)} de {KIND_NAME[b.kind].toLowerCase()} hechos.{log.achieved === true && ' Lo lograste.'}{log.achieved === false && ' Quedó algo por reforzar.'}</div>}
+    {log && <div className="tarjeta" style={{ marginTop: 14, background: 'var(--salvia)' }}>{span(log.minutes)} de {KIND_NAME[b.kind].toLowerCase()} hechos.{log.achieved === true && ' Lo lograste.'}{log.achieved === false && ' Quedó algo por reforzar.'}{log.kind === 'proyecto' && <Press className="btn papel" style={{ marginTop: 12 }} onClick={() => sheet({ t: 'rubrica', day, at: log.at })}>{log.rubric ? `Rúbrica: ${score(log.rubric)} de 20` : 'Puntuarme con la rúbrica'}</Press>}</div>}
     {b.today.length > 0 && <div className="tarjeta oscura" style={{ marginTop: 14 }}>{b.today.map((t) => <p key={t} style={{ fontWeight: 550, fontSize: 16 }}>{t}</p>)}</div>}
     {b.steps.length > 0 && <ol className="pasos" style={{ marginTop: 8 }}>{b.steps.map((s, i) => <li key={i} className={i === step ? 'ahora' : ''}><span className="num suave">{hhmm(b.start + s.from)}</span><div>{s.text}{s.sub.length > 0 && <ul>{s.sub.map((x) => <li key={x} style={{ display: 'list-item', padding: '2px 0', border: 0 }}>{x}</li>)}</ul>}</div></li>)}</ol>}
     {b.goal && <p className="tarjeta" style={{ marginTop: 10 }}><b style={{ fontWeight: 600 }}>Lo lograste si:</b> {b.goal.charAt(0).toLowerCase() + b.goal.slice(1)}</p>}{b.notes.map((n) => <p key={n} className="suave" style={{ marginTop: 10 }}>{n}</p>)}
     {isToday && !log && !st.active && <Press className="btn" style={{ marginTop: 20 }} onClick={() => begin(id)}><Play size={18} weight="fill" />Iniciar</Press>}
     {isToday && !log && !off && st.active?.blockId !== id && !b.fixed && <Press className="btn papel" style={{ marginTop: 10 }} onClick={() => { useApp.getState().setDay(day, (s) => E.skip(s, id)); close(); toast('Bloque saltado', () => useApp.getState().setDay(day, (s) => ({ ...s, skipped: s.skipped.filter((x) => x !== id) }))); }}><SkipForward size={18} />Hoy no lo haré</Press>}
-    {b.fixed && <Press className="btn papel" style={{ marginTop: 10 }} onClick={() => sheet({ t: 'cita', id: id.slice(5) })}>Editar cita</Press>}</>;
+    {b.id.startsWith('cita-') && <Press className="btn papel" style={{ marginTop: 10 }} onClick={() => sheet({ t: 'cita', id: id.slice(5) })}>Editar cita</Press>}</>;
 }
 function Tarde({ id, late }: { id: string; late: number }) {
-  const now = Date.now(); const day = planDay(now); const st = dayOf(useApp((s) => s.db), day); const all = E.planBlocks(useApp((s) => s.plan), day, useRows('custom')); const b = E.realBlocks(all, st).find((x) => x.id === id); if (!b) return null; const left = b.end - minuteOf(now, day);
+  const now = Date.now(); const day = planDay(now); const st = dayOf(useApp((s) => s.db), day); const all = E.planBlocks(usePlan(), day, useRows('custom')); const b = E.realBlocks(all, st).find((x) => x.id === id); if (!b) return null; const left = b.end - minuteOf(now, day);
   return <><p style={{ marginTop: 8 }}>{b.title.split(':')[0]} empezaba a las {hhmm(b.start)}. ¿Qué hacemos?</p>{left >= 5 && <Press className="btn" style={{ marginTop: 18 }} onClick={() => begin(id, 'clock')}>Hacer lo que queda, hasta las {hhmm(b.end)}</Press>}<Press className={`btn ${left >= 5 ? 'papel' : ''}`} style={{ marginTop: 10 }} onClick={() => begin(id, 'shift')}>Hacerlo completo y correr el día {span(late)}</Press><Press className="btn papel" style={{ marginTop: 10 }} onClick={() => { useApp.getState().setDay(day, (s) => E.skip(s, id)); close(); }}>Saltarlo y seguir con lo que toca</Press></>;
 }
 function Libre() {
@@ -131,6 +132,14 @@ function Libre() {
 function Fin() {
   const day = planDay(Date.now()); const setDay = useApp((s) => s.setDay);
   return <><p className="suave" style={{ marginTop: 6 }}>Se guarda el tiempo que trabajaste hasta ahora.</p><Press className="btn" style={{ marginTop: 18 }} onClick={() => end(true)}><Check size={19} weight="bold" />Sí, lo logré</Press><Press className="btn claro" style={{ marginTop: 10 }} onClick={() => end(false)}>Todavía me falta</Press><Press className="btn rojo" style={{ marginTop: 6 }} onClick={() => { setDay(day, (s) => ({ ...s, active: null })); close(); useUi.setState((s) => ({ layers: s.layers.filter((l) => l.t !== 'foco') })); toast('Bloque cancelado'); }}>Cancelar sin guardar</Press></>;
+}
+function Rubrica({ day, at }: { day: string; at: number }) {
+  const log = dayOf(useApp((s) => s.db), day).logs.find((l) => l.at === at); const [r, setR] = useState<(number | null)[]>(() => log?.rubric ?? RUBRIC.map(() => null)); const [err, setErr] = useState('');
+  const total = r.reduce<number>((n, x) => n + (x ?? 0), 0); const left = r.filter((x) => x === null).length;
+  const save = () => { if (left) { setErr(`Te ${left === 1 ? 'falta 1 criterio' : `faltan ${left} criterios`}.`); return; } useApp.getState().setDay(day, (s) => ({ ...s, logs: s.logs.map((l) => (l.at === at ? { ...l, rubric: r as number[] } : l)) })); success(); close(); toast(`${total} de 20. ${level(total)}.`); };
+  return <><p className="suave" style={{ marginTop: 6 }}>Sé sincero: 0 no lo hice, 1 a medias, 2 bien hecho.</p><div className="tarjeta oscura fila entre" style={{ marginTop: 14, position: 'sticky', top: -4, zIndex: 1, boxShadow: '0 -14px 0 var(--piedra)' }}><span><b className="num" style={{ fontSize: 32, fontWeight: 650 }}>{total}</b> <span className="suave">de 20</span></span><span className="suave chico">Meta de hoy: {target(day)}</span></div>
+    <div className="lista">{RUBRIC.map(([name, hint], i) => <div className="item" key={name}><span className="crece"><b style={{ fontWeight: 600 }}>{name}</b><br /><span className="suave chico">{hint}</span></span><div className="fila" role="group" aria-label={name} style={{ gap: 5 }}>{[0, 1, 2].map((v) => <Press key={v} className="ficha" pressed={r[i] === v} style={{ width: 42, padding: 0, justifyContent: 'center' }} onClick={() => { setR(r.map((x, k) => (k === i ? v : x))); setErr(''); }}>{v}</Press>)}</div></div>)}</div>
+    <Err e={err} /><Press className="btn" style={{ marginTop: 12 }} onClick={save}>Guardar puntaje</Press></>;
 }
 function Reparto() {
   const goals = byOrder(useRows('goal')); const set = useSettings(); const [v, setV] = useState<Record<string, number>>(() => Object.fromEntries(goals.map((g) => [g.id, set.split[g.id] ?? 0]))); const total = Object.values(v).reduce((n, x) => n + x, 0);
@@ -151,11 +160,11 @@ function view(s: SheetName, blockTitle: string): [string, ReactNode] {
     case 'fijo': return [s.id ? 'Editar pago fijo' : 'Nuevo pago fijo', <Fijo id={s.id} />]; case 'meta': return [s.id ? 'Editar meta' : 'Nueva meta', <MetaForm id={s.id} />]; case 'aporte': return [s.sign === 1 ? 'Guardar' : 'Retirar', <Aporte id={s.id} dir={s.sign} />];
     case 'deuda': return [s.id ? 'Editar deuda' : 'Anotar deuda', <Deuda id={s.id} />]; case 'abono': return ['Abonar', <Abono id={s.id} />]; case 'cita': return [s.id ? 'Editar cita' : 'Nueva cita', <Cita id={s.id} date={s.date} />];
     case 'bloque': return [blockTitle, <Bloque day={s.day} id={s.id} />]; case 'tarde': return [`Vas ${span(s.late)} tarde`, <Tarde id={s.id} late={s.late} />]; case 'libre': return ['Sesión libre', <Libre />]; case 'fin': return ['¿Lo lograste?', <Fin />];
-    case 'reparto': return ['Reparto automático', <Reparto />]; case 'respaldo': return ['Respaldo en la nube', <Respaldo />]; case 'crear': return ['Agregar', <Crear />];
+    case 'reparto': return ['Reparto automático', <Reparto />]; case 'rubrica': return ['¿Cómo trabajaste con la IA?', <Rubrica day={s.day} at={s.at} />]; case 'respaldo': return ['Respaldo en la nube', <Respaldo />]; case 'crear': return ['Agregar', <Crear />];
   }
 }
 export function Sheets() {
-  const s = useUi((x) => x.sheet); const plan = useApp((x) => x.plan); const customs = useRows('custom');
+  const s = useUi((x) => x.sheet); const plan = usePlan(); const customs = useRows('custom');
   const [title, body] = s ? view(s, s.t === 'bloque' ? E.planBlocks(plan, s.day, customs).find((b) => b.id === s.id)?.title ?? '' : '') : ['', null];
   return <AnimatePresence>{s && <Sheet key={`${s.t}-${'id' in s ? s.id : ''}`} title={title} onClose={close}>{body}</Sheet>}</AnimatePresence>;
 }

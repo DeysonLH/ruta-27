@@ -6,7 +6,7 @@ export const COVERS = ['cumbre', 'dolomitas', 'muelle', 'torre', 'valle', 'lago'
 export const cover = (c: string) => (c.startsWith('data:image/') ? c : url(c) ?? url('valle'));
 const BY: Record<Kind, string> = { ingles: 'lago', trabajo: 'torre', programacion: 'canon', proyecto: 'orbita', examen: 'farol', gym: 'cumbre', rutina: 'dunas', domingo: 'playa', cita: 'valle', libre: 'helecho' };
 export const focusPhoto = (k: Kind) => url(`${BY[k]}-foco`);
-export const KIND_NAME: Record<Kind, string> = { ingles: 'Inglés', trabajo: 'Trabajo', programacion: 'Programación', proyecto: 'Proyecto con IA', examen: 'Examen', gym: 'Gym', rutina: 'Rutina', domingo: 'Planificación', cita: 'Cita', libre: 'Sesión libre' };
+export const KIND_NAME: Record<Kind, string> = { ingles: 'Inglés', trabajo: 'Trabajo', programacion: 'Programación sin IA', proyecto: 'Código con IA', examen: 'Examen', gym: 'Gym', rutina: 'Rutina', domingo: 'Planificación', cita: 'Cita', libre: 'Sesión libre' };
 
 export async function shrink(file: File): Promise<string> {
   const bmp = await createImageBitmap(file); const w = 900, h = 640; const s = Math.max(w / bmp.width, h / bmp.height);

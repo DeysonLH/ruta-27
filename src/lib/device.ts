@@ -4,7 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { buildNotices } from './notices';
-import { dayOf, getSettings, rows, useApp } from './store';
+import { planOf, dayOf, getSettings, rows, useApp } from './store';
 
 export const native = Capacitor.isNativePlatform();
 const quiet = (p: Promise<unknown>) => void p.catch(() => undefined);
@@ -30,7 +30,7 @@ let queue: Promise<void> = Promise.resolve();
 export const reschedule = () => (queue = queue.then(run).catch((e) => console.warn('avisos', e)));
 async function run() {
   if (!native || (await LocalNotifications.checkPermissions()).display !== 'granted') return;
-  const { db, plan } = useApp.getState();
+  const { db } = useApp.getState(); const plan = planOf(useApp.getState());
   const list = buildNotices({ now: Date.now(), plan, customs: rows(db, 'custom'), day: (d) => dayOf(db, d), recurring: rows(db, 'recurring'), set: getSettings(db) });
   const { notifications } = await LocalNotifications.getPending();
   if (notifications.length) await LocalNotifications.cancel({ notifications: notifications.map(({ id }) => ({ id })) });
