@@ -3,10 +3,12 @@ export interface Step { from: number; to: number; text: string; sub: string[] }
 export interface Block {
   id: string; start: number; end: number; title: string; kind: Kind;
   steps: Step[]; today: string[]; notes: string[]; goal: string; fixed?: boolean;
+  /** Mensaje listo para pegar en la IA al empezar el bloque. */
+  prompt?: string;
 }
 export interface PlanFile {
   v: number; strs: string[];
-  days: Record<string, { s: number; e: number; t: number; k: Kind; p: [number, number, number, number[]][]; h: number[]; n: number[]; g: number }[]>;
+  days: Record<string, { s: number; e: number; t: number; k: Kind; p: [number, number, number, number[]][]; h: number[]; n: number[]; g: number; m?: number }[]>;
   milestones: Record<string, [string, string]>;
   /** Trabajos registrados en la app. Los agrega el celular; nunca vienen en el archivo. */
   jobs?: Job[];

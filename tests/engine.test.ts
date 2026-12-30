@@ -73,3 +73,18 @@ describe('horario', () => {
     const s = E.emptyDay(); expect(E.startBlock(D, day, s, 'i1', at(600), 'clock')).toBe(s);
   });
 });
+describe('pomodoro y prompts', () => {
+  const st = (from: number, to: number, text: string) => ({ from, to, text, sub: [] });
+  const b: Block = { ...mk('c', 580, 700, 'Código con IA: SQL'), kind: 'proyecto', steps: [st(0, 50, 'Construye'), st(50, 55, 'Pausa: agua o baño.'), st(55, 120, 'Prueba')], today: ['JOIN'], notes: ['https://sqlbolt.com'], prompt: 'Hoy es [escribe el día y la fecha]. Tema: [copia la línea de hoy].' };
+  it('parte el bloque en tramos según las pausas del horario', () => {
+    const p = E.pomodoro(b, D, at(600)); expect(p.runs).toEqual([{ from: 0, to: 50 }, { from: 55, to: 120 }]); expect(p.at).toBe(0); expect(p.next!.from).toBe(50); expect(p.rest).toBeNull();
+    const r = E.pomodoro(b, D, at(632)); expect(r.rest!.to).toBe(55); expect(r.at).toBe(-1); expect(r.after!.text).toBe('Prueba');
+    const q = E.pomodoro(b, D, at(640)); expect(q.at).toBe(1); expect(q.next).toBeNull(); expect(q.rested).toBe(at(635));
+  });
+  it('un bloque sin pausas es un solo tramo', () => expect(E.pomodoro(day[0], D, at(430)).runs).toHaveLength(1));
+  it('la pausa del horario cuenta como descanso', () => { const s = E.startBlock(D, [b], E.emptyDay(), 'c', at(580), 'shift'); expect(E.pauseWait(s.active!, at(645))).toBe(0); expect(E.pauseWait(s.active!, at(645), at(635))).toBe(35); });
+  it('arma el mensaje completo para la IA', () => {
+    const t = E.promptText(b, D); expect(t).toContain('9:40 - 10:30  Construye'); expect(t).toContain('HOY: JOIN'); expect(t).toContain('Hoy es lunes 4 de enero. Tema: JOIN.');
+    expect(E.promptText({ ...b, kind: 'rutina' }, D)).toBe('Hoy es lunes 4 de enero. Tema: JOIN.'); expect(E.promptText({ ...b, prompt: undefined }, D)).toBe('');
+  });
+});

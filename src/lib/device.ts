@@ -13,6 +13,13 @@ export const thump = () => native && quiet(Haptics.impact({ style: ImpactStyle.M
 export const success = () => native && quiet(Haptics.notification({ type: NotificationType.Success }));
 export const awake = (on: boolean) => { if (native)  quiet(on ? KeepAwake.keepAwake() : KeepAwake.allowSleep()); };
 
+/** Copia al portapapeles. El segundo camino cubre celulares con un WebView antiguo. */
+export async function copy(text: string) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* sigue abajo */ }
+  const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+  const ok = document.execCommand('copy'); t.remove(); return ok;
+}
+
 /** Hora y batería en blanco sobre fotos oscuras, en negro sobre fondo claro. */
 export const darkTop = (on: boolean) => { if (native) quiet(StatusBar.setStyle({ style: on ? Style.Dark : Style.Light })); };
 /** La app ocupa toda la pantalla, también detrás de la barra de estado. */

@@ -7,5 +7,6 @@ dist/
 *.keystore
 *.jks
 plan.json
+horario-nuevo.json
 activacion.json
 codigo.txt

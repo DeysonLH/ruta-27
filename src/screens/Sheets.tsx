@@ -11,6 +11,7 @@ import type { Currency, Tx } from '../lib/types';
 import { hhmm, isoDay, longDay, minuteOf, pad, planDay, span } from '../lib/time';
 import { AnimatePresence, CatIcon, ICONS, Press, Segment, Sheet } from '../ui/kit';
 import { back, sheet, toast, useUi, type SheetName } from '../ui/state';
+import { Ask, Txt } from '../ui/prompt';
 import { activate } from './activate';
 import { begin, beginFree, end } from './actions';
 
@@ -114,9 +115,10 @@ function Bloque({ day, id }: { day: string; id: string }) {
   const now = Date.now(); const isToday = day === planDay(now); const log = st.logs.find((l) => l.blockId === id); const off = st.skipped.includes(id); const step = isToday ? E.stepNow(b, day, now).index : -1;
   return <><p className="suave" style={{ marginTop: 6 }}>{isToday ? 'Hoy' : longDay(day)}, de {hhmm(b.start)} a {hhmm(b.end)} ({span(b.end - b.start)})</p>
     {log && <div className="tarjeta" style={{ marginTop: 14, background: 'var(--salvia)' }}>{span(log.minutes)} de {KIND_NAME[b.kind].toLowerCase()} hechos.{log.achieved === true && ' Lo lograste.'}{log.achieved === false && ' Quedó algo por reforzar.'}{log.kind === 'proyecto' && <Press className="btn papel" style={{ marginTop: 12 }} onClick={() => sheet({ t: 'rubrica', day, at: log.at })}>{log.rubric ? `Rúbrica: ${score(log.rubric)} de 20` : 'Puntuarme con la rúbrica'}</Press>}</div>}
-    {b.today.length > 0 && <div className="tarjeta oscura" style={{ marginTop: 14 }}>{b.today.map((t) => <p key={t} style={{ fontWeight: 550, fontSize: 16 }}>{t}</p>)}</div>}
-    {b.steps.length > 0 && <ol className="pasos" style={{ marginTop: 8 }}>{b.steps.map((s, i) => <li key={i} className={i === step ? 'ahora' : ''}><span className="num suave">{hhmm(b.start + s.from)}</span><div>{s.text}{s.sub.length > 0 && <ul>{s.sub.map((x) => <li key={x} style={{ display: 'list-item', padding: '2px 0', border: 0 }}>{x}</li>)}</ul>}</div></li>)}</ol>}
-    {b.goal && <p className="tarjeta" style={{ marginTop: 10 }}><b style={{ fontWeight: 600 }}>Lo lograste si:</b> {b.goal.charAt(0).toLowerCase() + b.goal.slice(1)}</p>}{b.notes.map((n) => <p key={n} className="suave" style={{ marginTop: 10 }}>{n}</p>)}
+    {b.today.length > 0 && <div className="tarjeta oscura" style={{ marginTop: 14 }}>{b.today.map((t) => <p key={t} style={{ fontWeight: 550, fontSize: 16 }}><Txt t={t} /></p>)}</div>}
+    <Ask b={b} day={day} />
+    {b.steps.length > 0 && <ol className="pasos" style={{ marginTop: 8 }}>{b.steps.map((s, i) => <li key={i} className={i === step ? 'ahora' : ''}><span className="num suave">{hhmm(b.start + s.from)}</span><div><Txt t={s.text} />{s.sub.length > 0 && <ul>{s.sub.map((x) => <li key={x} style={{ display: 'list-item', padding: '2px 0', border: 0 }}><Txt t={x} /></li>)}</ul>}</div></li>)}</ol>}
+    {b.goal && <p className="tarjeta" style={{ marginTop: 10 }}><b style={{ fontWeight: 600 }}>Lo lograste si:</b> {b.goal.charAt(0).toLowerCase() + b.goal.slice(1)}</p>}{b.notes.map((n) => <p key={n} className="suave" style={{ marginTop: 10 }}><Txt t={n} /></p>)}
     {isToday && !log && !st.active && <Press className="btn" style={{ marginTop: 20 }} onClick={() => begin(id)}><Play size={18} weight="fill" />Iniciar</Press>}
     {isToday && !log && !off && st.active?.blockId !== id && !b.fixed && <Press className="btn papel" style={{ marginTop: 10 }} onClick={() => { useApp.getState().setDay(day, (s) => E.skip(s, id)); close(); toast('Bloque saltado', () => useApp.getState().setDay(day, (s) => ({ ...s, skipped: s.skipped.filter((x) => x !== id) }))); }}><SkipForward size={18} />Hoy no lo haré</Press>}
     {b.id.startsWith('cita-') && <Press className="btn papel" style={{ marginTop: 10 }} onClick={() => sheet({ t: 'cita', id: id.slice(5) })}>Editar cita</Press>}</>;

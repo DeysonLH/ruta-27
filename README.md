@@ -21,7 +21,9 @@ App personal para Android que une dos cosas que suelen ir separadas: **finanzas*
 **Horario**
 - «Iniciar» abre el contador con la tarea del momento y lo que viene después.
 - Si empiezas tarde, el día se corre. Si eso te acuesta tarde, propone qué recortar.
-- Pausas de 2, 3 o 5 minutos, una cada 45, que no mueven el horario.
+- Pomodoro según el bloque: el reloj cuenta cada tramo, abre la pausa sola y te devuelve a la tarea que sigue.
+- Pausas extra de 2, 3 o 5 minutos, una cada 45, que no mueven el horario.
+- «Copiar prompt»: lleva los pasos del bloque y el pedido listo para pegar en tu asistente de IA.
 - Avisos exactos con el celular bloqueado.
 - «Conseguí trabajo»: dices tu jornada y rehace el horario completo, con lo que quieras mantener. Avisa si las clases chocan con la salida.
 - Rúbrica de código con IA: 10 criterios de 0 a 2 al terminar cada sesión, con el punto más flojo y cómo subirlo.
@@ -46,6 +48,7 @@ npm install     # Node 24
 npm run dev
 npm test
 npm run android # deja listo el proyecto de Android
+PLAN_KEY=... node scripts/actualizar-plan.mjs horario-nuevo.json public/plan.bin # cambia el horario
 ```
 
 Entra con «Usar sin código». El respaldo necesita tu propio Supabase: aplica `supabase/migrations` y despliega `supabase/functions/activar`.

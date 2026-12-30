@@ -1,6 +1,6 @@
-import type { Active, Block, Custom, DayState, Log, PlanFile, Row } from './types';
+import type { Active, Block, Custom, DayState, Log, PlanFile, Row, Step } from './types';
 import { jobAt, jobBlocks } from './job';
-import { minuteOf, timeAt } from './time';
+import { hhmm, longDay, minuteOf, timeAt } from './time';
 
 /** Reglas del horario. Todo se calcula con horas guardadas, nunca con un contador:
  *  si Android cierra la app, al volver el tiempo sigue siendo el correcto. */
@@ -16,7 +16,7 @@ export function planBlocks(plan: PlanFile | null, day: string, customs: Row<Cust
   const base: Block[] = job ? jobBlocks(plan, job, day) : (plan?.days[day] ?? []).map((b) => ({
     id: `${b.k}-${b.s}`, start: b.s, end: b.e, title: s(b.t), kind: b.k,
     steps: b.p.map(([from, to, t, sub]) => ({ from, to, text: s(t), sub: sub.map(s) })),
-    today: b.h.map(s), notes: b.n.map(s), goal: b.g >= 0 ? s(b.g) : '',
+    today: b.h.map(s), notes: b.n.map(s), goal: b.g >= 0 ? s(b.g) : '', prompt: b.m === undefined ? undefined : s(b.m),
   }));
   const own: Block[] = customs.filter((c) => c.date === day).map((c) => ({
     id: `cita-${c.id}`, start: c.start, end: c.end, title: c.title, kind: 'cita', steps: [], today: c.note ? [c.note] : [], notes: [], goal: '', fixed: true,
@@ -82,9 +82,9 @@ export const startFree = (st: DayState, minutes: number, title: string, now: num
 
 export const pausedMs = (a: Active, now: number) => a.pauses.reduce((n, p) => n + Math.max(0, Math.min(p.to, now) - p.from), 0);
 export const runningPause = (a: Active, now: number) => a.pauses.find((p) => p.from <= now && now < p.to) ?? null;
-/** Minutos que faltan para poder pausar otra vez (0 = ya puedes). */
-export function pauseWait(a: Active, now: number) {
-  const last = a.pauses.length ? a.pauses[a.pauses.length - 1].to : a.startedAt;
+/** Minutos que faltan para poder pausar otra vez (0 = ya puedes). `rested`: fin de la última pausa del horario. */
+export function pauseWait(a: Active, now: number, rested = 0) {
+  const last = Math.max(rested, a.pauses.length ? a.pauses[a.pauses.length - 1].to : a.startedAt);
   return Math.max(0, Math.ceil(PAUSE_EVERY - (now - last) / 60_000));
 }
 export function pause(st: DayState, minutes: number, now: number): DayState {
@@ -132,4 +132,24 @@ export function stepNow(b: Block, day: string, now: number) {
   const m = minuteOf(now, day) - b.start;
   const i = b.steps.findIndex((s) => s.from <= m && m < s.to);
   return { index: i, step: i >= 0 ? b.steps[i] : null };
+}
+
+const isRest = (s: Step) => /^pausa/i.test(s.text);
+/** Pomodoro del bloque: los tramos de enfoque son lo que queda entre las pausas del horario. */
+export function pomodoro(b: Block, day: string, now: number) {
+  const m = minuteOf(now, day) - b.start; const rests = b.steps.filter(isRest); const edges = [0, ...rests.flatMap((r) => [r.from, r.to]), b.end - b.start];
+  const runs: { from: number; to: number }[] = [];
+  for (let i = 0; i < edges.length; i += 2) if (edges[i + 1] > edges[i]) runs.push({ from: edges[i], to: edges[i + 1] });
+  const rest = rests.find((r) => r.from <= m && m < r.to) ?? null; const at = runs.findIndex((r) => r.from <= m && m < r.to); const last = rests.filter((r) => r.to <= m).at(-1);
+  const next = at >= 0 ? rests.find((r) => r.from >= runs[at].to) ?? null : null;
+  const after = rest ? b.steps.find((s) => s.from >= rest.to) ?? null : null;
+  return { runs, rest, at, next, after, rested: last ? timeAt(day, b.start + last.to) : 0 };
+}
+/** Todo el bloque en un solo mensaje: pasos de hoy y el pedido para la IA. */
+export function promptText(b: Block, day: string) {
+  if (!b.prompt) return '';
+  const ask = b.prompt.replace('[escribe el día y la fecha]', longDay(day).toLowerCase()).replace(/\[copia (el reto|la línea) de hoy\]/, b.today[0] ?? 'el de arriba');
+  if (b.kind === 'rutina') return ask;
+  const steps = b.steps.flatMap((s) => [`${hhmm(b.start + s.from)} - ${hhmm(b.start + s.to)}  ${s.text}`, ...s.sub.map((x) => `   ${x}`)]);
+  return [`${longDay(day)}, de ${hhmm(b.start)} a ${hhmm(b.end)}\n${b.title}`, steps.join('\n'), b.today.length ? `HOY: ${b.today.join('\n')}` : '', b.notes.join('\n'), ask].filter(Boolean).join('\n\n');
 }

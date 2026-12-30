@@ -73,3 +73,5 @@ input,textarea{user-select:text}
 #root{position:relative;overflow:hidden}
 .foto.saldo::after{background:linear-gradient(180deg,rgba(10,18,14,.72),rgba(10,18,14,.5) 52%,rgba(10,18,14,.3))}
 .nav::before{content:'';position:absolute;left:calc(var(--lado)*-1);right:calc(var(--lado)*-1);top:-26px;bottom:calc(var(--bot)*-1 - 14px);z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(243,242,238,0),var(--piedra) 62%)}
+
+.pasos a,.tarjeta a:not(.btn),.vidrio-t a:not(.btn),.cuerpo p a{color:inherit;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}

@@ -13,8 +13,10 @@ const lunchInside = (j: Job) => j.lunchAt !== null && j.lunchMin > 0 && j.lunchA
 const FIRST = ['Pide acceso a todo y anota quién hace qué.', 'Levanta el proyecto en tu computadora y escribe los pasos: serán tu primer aporte.', 'Entrega algo pequeño y termínalo del todo.', 'Si te trabas 30 minutos, pregunta: di qué intentaste y qué esperabas.', 'Pide opinión: qué hiciste bien y qué cambiarían.', 'Lee 3 cambios de tus compañeros y anota cómo revisan.', 'Propón una mejora chiquita con su prueba.', 'Escribe lo que nadie te explicó: ayudará al siguiente.', 'Pregunta cuál es la prioridad del mes.', 'Cuenta tus logros de estas 2 semanas en 5 líneas con números.'];
 const CODE = ['Lee un módulo del trabajo y dibuja cómo se conecta.', 'Practica la herramienta de tu equipo que menos conoces.', 'Revisa un cambio como si fueras el revisor: errores, seguridad y claridad.', 'Escribe primero la prueba y luego pide el código a la IA.', 'Resuelve sin IA algo que hoy le pediste a la IA.', 'Mejora tu portafolio con algo que aprendiste.'];
 const TALK = ['Simula la reunión de mañana: avance, plan y bloqueo.', 'Explica en inglés lo que hiciste hoy, 3 minutos sin parar.', 'Escribe 2 mensajes de trabajo y dilos en voz alta.', 'Practica pedir ayuda y pedir más tiempo sin sonar inseguro.', 'Cuenta un problema y cómo lo resolviste.', 'Conversa 30 minutos sobre un tema libre.'];
-const codeSteps = (n: number): Step[] => [[0, 10, 'Define la meta y cómo vas a comprobarla.'], [10, n - 20, 'Trabaja en partes pequeñas. Lee cada cambio antes de aceptarlo.'], [n - 20, n - 5, 'Prueba lo normal, lo vacío y el error.'], [n - 5, n, 'Puntúate con la rúbrica.']].map(([from, to, text]) => ({ from, to, text, sub: [] }) as Step);
-const talkSteps = (n: number): Step[] => [[0, 20, 'Escucha un audio y repite frase por frase.'], [20, n - 15, 'Conversa por voz con la IA: una pregunta a la vez.'], [n - 15, n, 'Graba tu mejor respuesta y anota 3 errores.']].map(([from, to, text]) => ({ from, to, text, sub: [] }) as Step);
+/** En bloques largos parte el trabajo en dos, con 5 minutos de pausa. */
+const withRest = (from: number, to: number, n: number, a: string, b: string): [number, number, string][] => { const m = Math.round((from + to) / 10) * 5; return n < 80 ? [[from, to, a]] : [[from, m, a], [m, m + 5, 'Pausa: agua o baño.'], [m + 5, to, b]]; };
+const codeSteps = (n: number): Step[] => [[0, 10, 'Define la meta y cómo vas a comprobarla.'], ...withRest(10, n - 20, n, 'Trabaja en partes pequeñas. Lee cada cambio antes de aceptarlo.', 'Termina la segunda parte.'), [n - 20, n - 5, 'Prueba lo normal, lo vacío y el error.'], [n - 5, n, 'Puntúate con la rúbrica.']].map(([from, to, text]) => ({ from, to, text, sub: [] }) as Step);
+const talkSteps = (n: number): Step[] => [[0, 20, 'Escucha un audio y repite frase por frase.'], ...withRest(20, n - 15, n, 'Conversa por voz con la IA: una pregunta a la vez.', 'Sigue la conversación con otro tema.'), [n - 15, n, 'Graba tu mejor respuesta y anota 3 errores.']].map(([from, to, text]) => ({ from, to, text, sub: [] }) as Step);
 
 /** Minutos de inglés que caben antes de entrar a trabajar. */
 export function englishFit(j: Job) {
@@ -22,7 +24,7 @@ export function englishFit(j: Job) {
   const start = Math.max(390, Math.min(DAY_START, end - j.english));
   const len = Math.min(j.english, end - start); return { start, len: len >= 25 ? len : 0, end };
 }
-interface Lesson { title: string; steps: Step[] }
+interface Lesson { title: string; steps: Step[]; today?: string[] }
 const lessonCache = new WeakMap<object, Map<string, Lesson[]>>();
 /** Las clases del libro que faltaban, partidas para que quepan en la mañana. No se pierde ninguna unidad. */
 export function lessons(plan: PlanFile, j: Job, len: number): Lesson[] {
@@ -38,7 +40,7 @@ export function lessons(plan: PlanFile, j: Job, len: number): Lesson[] {
       parts[parts.length - 1].push({ from: at, to: at + d, text, sub: sub.map((x) => plan.strs[x]) }); at += d;
     }
     const name = title.replace(/^Inglés 1:\s*/, '');
-    parts.filter((p) => p.length).forEach((p, i, all) => { const last = p[p.length - 1].to; out.push({ title: `Inglés: ${name}${all.length > 1 ? ` (${i + 1} de ${all.length})` : ''}`, steps: len - last >= 5 ? [...p, { from: last, to: len, text: 'Repite en voz alta lo de hoy y escribe 5 frases tuyas.', sub: [] }] : p }); });
+    parts.filter((p) => p.length).forEach((p, i, all) => { const last = p[p.length - 1].to; out.push({ title: `Inglés: ${name}${all.length > 1 ? ` (${i + 1} de ${all.length})` : ''}`, steps: len - last >= 5 ? [...p, { from: last, to: len, text: 'Repite en voz alta lo de hoy y escribe 5 frases tuyas.', sub: [] }] : p, today: b.h.map((x) => plan.strs[x]) }); });
   }
   m.set(key, out); return out;
 }
@@ -64,7 +66,7 @@ export function jobBlocks(plan: PlanFile | null, j: Job, day: string): Block[] {
       classes(); return out.sort((a, b) => a.start - b.start);
     }
     const len = englishFit(j).len || 90; const l = lessonFor(plan, j, day, len);
-    let t = add('ingles', l.title, 480, len, { steps: l.steps }) + GAP;
+    let t = add('ingles', l.title, 480, len, { steps: l.steps, today: l.today ?? [] }) + GAP;
     if (!soft) { t = focus('i', t, 90) + GAP; focus('c', t, 90); }
     if (j.gym) add('gym', 'Gym', GYM_AT, 75);
     classes(); return clip(out);
@@ -73,7 +75,7 @@ export function jobBlocks(plan: PlanFile | null, j: Job, day: string): Block[] {
   const fit = englishFit(j);
   if (fit.start - 30 >= 360) add('rutina', 'Arranque: levantarse y desayunar', fit.start - 30, 30);
   let t = fit.start;
-  if (fit.len) { const l = lessonFor(plan, j, day, fit.len); t = add('ingles', l.title, t, fit.len, { steps: l.steps }) + GAP; }
+  if (fit.len) { const l = lessonFor(plan, j, day, fit.len); t = add('ingles', l.title, t, fit.len, { steps: l.steps, today: l.today ?? [] }) + GAP; }
   if (!soft) for (const k of ['i', 'c'] as const) { const n = Math.min(90, fit.end - t); if (n >= 50) t = focus(k, t, n) + GAP; }
   let ate = lunchInside(j);
   if (!ate && j.start >= 780) { add('rutina', 'Almuerzo', j.start - 60, 45); ate = true; }
