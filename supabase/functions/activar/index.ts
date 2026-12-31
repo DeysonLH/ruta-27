@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-// Crea la única cuenta permitida. La autorización es el código de un solo uso, no un JWT.
+// Crea la cuenta permitida o cambia su contraseña. La autorización es el código de un solo uso, no un JWT.
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -29,8 +29,13 @@ Deno.serve(async (req) => {
   if (e1) { console.error("claim", e1.message); return reply(500, { error: "servidor" }); }
   if (!ok) return reply(403, { error: "codigo" });
 
-  const { error: e2 } = await db.auth.admin.createUser({ email, password, email_confirm: true });
-  if (e2) { console.error("createUser", e2.message); return reply(400, { error: "cuenta" }); }
+  // Si la cuenta ya existe y el enlace es de ese correo, cambia la contraseña; si no, la crea.
+  const { data: id, error: e4 } = await db.rpc("invite_account", { p_hash: hash });
+  if (e4) { console.error("account", e4.message); return reply(500, { error: "servidor" }); }
+  const { error: e2 } = id
+    ? await db.auth.admin.updateUserById(id, { password })
+    : await db.auth.admin.createUser({ email, password, email_confirm: true });
+  if (e2) { console.error("cuenta", e2.message); return reply(400, { error: "cuenta" }); }
   const { error: e3 } = await db.rpc("finish_invite", { p_hash: hash });
   if (e3) console.error("finish", e3.message);
   return reply(200, { ok: true });

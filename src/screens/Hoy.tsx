@@ -6,6 +6,7 @@ import { goalPace, goalSaved, money, moneyShort, nextDue, wealth } from '../lib/
 import { dayOf, planOf, rows, useApp, usePlan, useRows, useSettings } from '../lib/store';
 import { addDays, clock, daysBetween, hhmm, longDay, minuteOf, monday, planDay, isoDay, shortDay, span } from '../lib/time';
 import { Bar, Empty, KindIcon, Money, Press } from '../ui/kit';
+import { InstallCard } from '../ui/install';
 import { open, sheet, useNow, useScroll, useUi } from '../ui/state';
 import { begin } from './actions';
 
@@ -46,6 +47,7 @@ export function Hoy() {
       </button>
       <div className="fila" style={{ marginTop: 'auto', gap: 10 }}><Press className="btn vidrio" onClick={() => sheet({ t: 'mov', type: 'expense' })}><ArrowUp size={18} weight="bold" />Gasté</Press><Press className="btn vidrio" onClick={() => sheet({ t: 'mov', type: 'income' })}><ArrowDown size={18} weight="bold" />Gané</Press></div>
     </section>
+    <InstallCard />
 
     <section className="sec">
       <div className="fila entre"><h2 className="t2">{st.active ? 'En marcha' : cur?.now ? 'Ahora toca' : cur ? 'Lo próximo' : 'Tu tiempo'}</h2><Press className="fila chico" onClick={() => sheet({ t: 'libre' })} style={{ minHeight: 40, gap: 6 }}><Timer size={18} />Sesión libre</Press></div>

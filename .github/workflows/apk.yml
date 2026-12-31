@@ -1,8 +1,6 @@
 name: APK
+# La app ahora es web. Este APK se compila solo a mano, desde la pestaña Actions.
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'public/plan.bin']
   workflow_dispatch:
 permissions:
   contents: write

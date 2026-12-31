@@ -9,9 +9,15 @@ import { planOf, dayOf, getSettings, rows, useApp } from './store';
 export const native = Capacitor.isNativePlatform();
 const quiet = (p: Promise<unknown>) => void p.catch(() => undefined);
 export const tap = () => native && quiet(Haptics.impact({ style: ImpactStyle.Light }));
-export const thump = () => native && quiet(Haptics.impact({ style: ImpactStyle.Medium }));
+export const thump = () => { if (native) quiet(Haptics.impact({ style: ImpactStyle.Medium })); else navigator.vibrate?.([80, 60, 80]); };
 export const success = () => native && quiet(Haptics.notification({ type: NotificationType.Success }));
-export const awake = (on: boolean) => { if (native)  quiet(on ? KeepAwake.keepAwake() : KeepAwake.allowSleep()); };
+let lock: WakeLockSentinel | null = null; let want = false;
+export const awake = (on: boolean) => {
+  if (native) { quiet(on ? KeepAwake.keepAwake() : KeepAwake.allowSleep()); return; }
+  want = on; if (!on) { quiet(lock?.release() ?? Promise.resolve()); lock = null; return; }
+  if (!document.hidden) navigator.wakeLock?.request('screen').then((l) => { if (want) lock = l; else void l.release(); }).catch(() => undefined);
+};
+if (!native && typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (want && !document.hidden) awake(true); });
 
 /** Copia al portapapeles. El segundo camino cubre celulares con un WebView antiguo. */
 export async function copy(text: string) {
@@ -21,7 +27,7 @@ export async function copy(text: string) {
 }
 
 /** Hora y batería en blanco sobre fotos oscuras, en negro sobre fondo claro. */
-export const darkTop = (on: boolean) => { if (native) quiet(StatusBar.setStyle({ style: on ? Style.Dark : Style.Light })); };
+export const darkTop = (on: boolean) => { if (native) quiet(StatusBar.setStyle({ style: on ? Style.Dark : Style.Light })); else document.querySelector('meta[name=theme-color]')?.setAttribute('content', on ? '#0A1613' : '#F3F2EE'); };
 /** La app ocupa toda la pantalla, también detrás de la barra de estado. */
 export const fullScreen = () => { if (native) quiet(StatusBar.setOverlaysWebView({ overlay: true })); };
 

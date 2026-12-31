@@ -7,10 +7,9 @@ const TABLES: TableName[] = ['account', 'category', 'tx', 'recurring', 'goal', '
 export const emptyDb = () => Object.fromEntries(TABLES.map((t) => [t, {}])) as unknown as Db;
 export const defaults: Settings = { name: '', usdRate: null, usdRateAt: null, split: {}, notifyBlocks: true, notifyBills: true, bedtime: 1410, jobs: [] };
 
-export interface Link { url: string; key: string; invite: string; planKey: string }
 export interface SyncInfo { email: string | null; pushed: number; pulled: string; at: number | null; error: string | null }
 interface State {
-  ready: boolean; onboarded: boolean; db: Db; plan: PlanFile | null; link: Link | null; sync: SyncInfo;
+  ready: boolean; onboarded: boolean; db: Db; plan: PlanFile | null; sync: SyncInfo;
   put: <K extends TableName>(t: K, id: string, d: Tables[K]) => void;
   patch: <K extends TableName>(t: K, id: string, d: Partial<Tables[K]>) => void;
   del: (t: TableName, id: string) => void;
@@ -23,7 +22,7 @@ const stamp = () => (last = Math.max(last + 1, Date.now()));
 export const uid = () => crypto.randomUUID();
 
 export const useApp = create<State>((set, get) => ({
-  ready: false, onboarded: false, db: emptyDb(), plan: null, link: null,
+  ready: false, onboarded: false, db: emptyDb(), plan: null,
   sync: { email: null, pushed: 0, pulled: '', at: null, error: null },
   put: (t, id, d) => set((s) => ({ db: { ...s.db, [t]: { ...s.db[t], [id]: { d, u: stamp() } } } })),
   patch: (t, id, d) => { const r = get().db[t][id]; if (r && !r.x) get().put(t, id, { ...(r.d as object), ...d } as never); },
@@ -63,14 +62,14 @@ export async function flush() {
   const s = useApp.getState(); if (!s.ready) return;
   if (saved.db !== s.db) { await Preferences.set({ key: KEYS.db, value: JSON.stringify(s.db) }); saved.db = s.db; }
   if (saved.plan !== s.plan) { await Preferences.set({ key: KEYS.plan, value: JSON.stringify(s.plan) }); saved.plan = s.plan; }
-  if (saved.link !== s.link || saved.sync !== s.sync || saved.onboarded !== s.onboarded) {
-    await Preferences.set({ key: KEYS.meta, value: JSON.stringify({ link: s.link, sync: s.sync, onboarded: s.onboarded }) });
-    saved = { ...saved, link: s.link, sync: s.sync, onboarded: s.onboarded };
+  if (saved.sync !== s.sync || saved.onboarded !== s.onboarded) {
+    await Preferences.set({ key: KEYS.meta, value: JSON.stringify({ sync: s.sync, onboarded: s.onboarded }) });
+    saved = { ...saved, sync: s.sync, onboarded: s.onboarded };
   }
 }
 export async function load() {
   const [db, meta, plan] = await Promise.all([read(KEYS.db), read(KEYS.meta), read(KEYS.plan)]);
-  useApp.setState({ db: { ...emptyDb(), ...(db ?? {}) }, plan, ...(meta ?? {}), ready: true });
-  const s = useApp.getState(); saved = { db: s.db, plan: s.plan, link: s.link, sync: s.sync, onboarded: s.onboarded };
+  useApp.setState({ db: { ...emptyDb(), ...(db ?? {}) }, plan, ...(meta?.sync ? { sync: meta.sync } : {}), onboarded: !!meta?.onboarded, ready: true });
+  const s = useApp.getState(); saved = { db: s.db, plan: s.plan, sync: s.sync, onboarded: s.onboarded };
   useApp.subscribe(() => { if (!timer) timer = setTimeout(() => void flush(), 250); });
 }

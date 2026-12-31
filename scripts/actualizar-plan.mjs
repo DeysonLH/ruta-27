@@ -1,5 +1,5 @@
 // Cambia los días del horario y conserva lo demás (nombre, metas y apartados iniciales).
-// Uso: PLAN_KEY=<clave base64url> node scripts/actualizar-plan.mjs horario-nuevo.json public/plan.bin
+// Uso: PLAN_KEY=<clave base64url> node scripts/actualizar-plan.mjs horario-nuevo.json public/horario.bin
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';

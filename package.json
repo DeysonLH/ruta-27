@@ -1,6 +1,6 @@
 {
   "name": "cumbre",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "App personal: finanzas, metas de ahorro y horario con temporizador. Funciona sin internet.",
@@ -38,6 +38,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@types/node": "^24.0.0"
   }
 }

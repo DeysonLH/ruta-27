@@ -1,4 +1,4 @@
-// Uso: PLAN_KEY=<clave base64url> node scripts/cifrar-plan.mjs plan.json public/plan.bin
+// Uso: PLAN_KEY=<clave base64url> node scripts/cifrar-plan.mjs plan.json public/horario.bin
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';

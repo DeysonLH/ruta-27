@@ -2,13 +2,20 @@
 
 # Cumbre
 
-App personal para Android que une dos cosas que suelen ir separadas: **finanzas** y **horario con temporizador**. Funciona sin internet y respalda en una nube privada cuando hay conexión.
+App personal que une dos cosas que suelen ir separadas: **finanzas** y **horario con temporizador**. Es una web que se instala en el celular, funciona sin internet y guarda tus datos en una nube privada.
+
+### [Abrir la app](https://cumbre-deyson.netlify.app)
+
+Puedes probarla con «Probar sin cuenta»: los datos se quedan solo en tu equipo.
 
 ![Pantallas con datos de demostración](docs/pantallas.jpg)
 
-## Descargar
+## Instalar en el celular
 
-[Cumbre.apk para Android 8 o más](https://github.com/DeysonLH/ruta-27/raw/descargas/Cumbre.apk)
+- **Android:** abre el enlace en Chrome y toca «Instalar». También está en el menú de 3 puntos, «Instalar app».
+- **iPhone:** abre el enlace en Safari, toca Compartir y «Agregar a inicio».
+
+Se actualiza sola. No hay archivos que descargar ni versiones que firmar.
 
 ## Qué hace
 
@@ -24,7 +31,7 @@ App personal para Android que une dos cosas que suelen ir separadas: **finanzas*
 - Pomodoro según el bloque: el reloj cuenta cada tramo, abre la pausa sola y te devuelve a la tarea que sigue.
 - Pausas extra de 2, 3 o 5 minutos, una cada 45, que no mueven el horario.
 - «Copiar prompt»: lleva los pasos del bloque y el pedido listo para pegar en tu asistente de IA.
-- Avisos exactos con el celular bloqueado.
+- La pantalla queda encendida mientras corre un bloque y el celular vibra en cada pausa.
 - «Conseguí trabajo»: dices tu jornada y rehace el horario completo, con lo que quieras mantener. Avisa si las clases chocan con la salida.
 - Rúbrica de código con IA: 10 criterios de 0 a 2 al terminar cada sesión, con el punto más flojo y cómo subirlo.
 
@@ -32,14 +39,15 @@ App personal para Android que une dos cosas que suelen ir separadas: **finanzas*
 
 | Problema | Solución |
 |---|---|
-| Android cierra apps en segundo plano | El contador guarda horas, no segundos: al volver siempre es exacto |
+| El celular cierra apps en segundo plano | El contador guarda horas, no segundos: al volver siempre es exacto |
 | `0.1 + 0.2` no da `0.3` | Todo el dinero se guarda en céntimos enteros |
 | Usarla sin internet | El celular manda; la nube recibe cambios y gana el más reciente |
-| Repositorio público, datos privados | Seguridad por fila en Postgres, registro cerrado con código de un solo uso y horario cifrado con AES-256-GCM |
+| Repositorio público, datos privados | Seguridad por fila en Postgres, registro cerrado con enlace de un solo uso y horario cifrado con AES-256-GCM; la clave la lee solo su dueño |
+| Cambiar el horario sin volver a publicar | La app lee el horario cifrado desde este repositorio y guarda una copia para usarla sin internet |
 | Cada jornada laboral es distinta | El horario con trabajo se calcula con reglas, no se guarda día por día; una prueba recorre miles de combinaciones buscando choques |
 | Excel ejecuta fórmulas de un CSV | Los textos que empiezan con `=`, `+`, `-` o `@` se neutralizan |
 
-React 19, TypeScript, Vite, Capacitor, Motion, Zustand, Supabase y GitHub Actions.
+React 19, TypeScript, Vite, Motion, Zustand, Supabase, Netlify y GitHub Actions.
 
 ## Correrla
 
@@ -47,13 +55,14 @@ React 19, TypeScript, Vite, Capacitor, Motion, Zustand, Supabase y GitHub Action
 npm install     # Node 24
 npm run dev
 npm test
-npm run android # deja listo el proyecto de Android
-PLAN_KEY=... node scripts/actualizar-plan.mjs horario-nuevo.json public/plan.bin # cambia el horario
+npm run build   # la web queda en dist/
 ```
 
-Entra con «Usar sin código». El respaldo necesita tu propio Supabase: aplica `supabase/migrations` y despliega `supabase/functions/activar`.
+El respaldo necesita tu propio Supabase: aplica `supabase/migrations`, despliega `supabase/functions/activar` y cambia `src/lib/cloud.ts`.
 
-El APK se compila, se prueba en un emulador y se publica desde [GitHub Actions](.github/workflows/apk.yml). La llave de firma está cifrada; la contraseña vive en el secreto `LLAVE_APK`.
+Cómo publicar, cambiar el horario o recuperar la contraseña: [docs/MANTENIMIENTO.md](docs/MANTENIMIENTO.md).
+
+La versión anterior para Android sigue en el código (Capacitor) y se compila a mano desde [GitHub Actions](.github/workflows/apk.yml).
 
 ## Fotos
 

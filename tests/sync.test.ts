@@ -4,7 +4,9 @@ import { merge, pending } from '../src/lib/sync';
 import { emptyDb } from '../src/lib/store';
 import { buildNotices } from '../src/lib/notices';
 import { emptyDay, startBlock, planBlocks } from '../src/lib/engine';
-import { readCode } from '../src/lib/plan';
+import { createCipheriv, randomBytes } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
+import { openPlan } from '../src/lib/plan';
 import { timeAt } from '../src/lib/time';
 import { defaults } from '../src/lib/store';
 import type { PlanFile } from '../src/lib/types';
@@ -27,5 +29,8 @@ describe('avisos', () => {
     const n = buildNotices({ ...base, now, day: (d) => (d === '2027-01-04' ? st : emptyDay()) });
     expect(n.map((x) => [(x.at - timeAt('2027-01-04', 0)) / 60000, x.title])).toEqual([[500, 'Unidad 4'], [590, 'Terminó Inglés 1']]);
   });
-  it('rechaza códigos inventados', () => { expect(readCode('hola')).toBeNull(); expect(readCode('CUMBRE.eyJ1IjoiaHR0cDovL21hbG8uY29tIn0')).toBeNull(); });
+  it('el horario solo abre con su clave', async () => {
+    const key = randomBytes(32), iv = randomBytes(12); const c = createCipheriv('aes-256-gcm', key, iv); const bin = Buffer.concat([iv, c.update(gzipSync(JSON.stringify(plan))), c.final(), c.getAuthTag()]); const data = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length) as ArrayBuffer;
+    expect((await openPlan(data, key.toString('base64url'))).days).toEqual(plan.days); await expect(openPlan(data, randomBytes(32).toString('base64url'))).rejects.toThrow();
+  });
 });

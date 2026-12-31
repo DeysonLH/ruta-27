@@ -20,7 +20,7 @@ import { Sheets } from './screens/Sheets';
 
 const NAV: [Tab, string, typeof House][] = [['hoy', 'Hoy', House], ['horario', 'Horario', CalendarBlank], ['dinero', 'Dinero', Wallet], ['metas', 'Metas', Mountains]];
 const VIEW = { hoy: Hoy, horario: Horario, dinero: Dinero, metas: Metas };
-const wake = () => { closeOldDays(); void reschedule(); void refreshRate(); void refreshPlan(); void syncNow(); };
+const wake = () => { if (!useApp.getState().onboarded) return; closeOldDays(); void reschedule(); void refreshRate(); void refreshPlan(); void syncNow(); };
 
 export function App() {
   const onboarded = useApp((s) => s.onboarded); const { tab, dir, layers, toast } = useUi(); const View = VIEW[tab];
@@ -31,10 +31,12 @@ export function App() {
       if (s.db.day !== p.db.day || s.db.custom !== p.db.custom || s.db.recurring !== p.db.recurring || s.db.settings !== p.db.settings || s.plan !== p.plan) { clearTimeout(a); a = setTimeout(() => void reschedule(), 400); }
       if (s.db !== p.db) { clearTimeout(b); b = setTimeout(() => void syncNow(), 6000); }
     });
-    const vis = () => { if (document.hidden) void flush(); else wake(); }; document.addEventListener('visibilitychange', vis); window.addEventListener('online', wake);
+    const vis = () => { if (document.hidden) { void flush(); void syncNow(); } else wake(); }; document.addEventListener('visibilitychange', vis); window.addEventListener('online', wake);
     return () => { un(); clearTimeout(a); clearTimeout(b); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', wake); };
   }, [onboarded]);
   useEffect(() => { if (!native) return; const h = Phone.addListener('backButton', () => { if (!goBack()) void flush().then(() => Phone.minimizeApp()); }); return () => { void h.then((x) => x.remove()); }; }, []);
+  // En la web, «atrás» cierra lo que esté abierto antes de salir de la app.
+  useEffect(() => { if (native || !onboarded) return; history.pushState({ cumbre: 1 }, ''); const f = () => { if (goBack()) history.pushState({ cumbre: 1 }, ''); else history.back(); }; window.addEventListener('popstate', f); return () => window.removeEventListener('popstate', f); }, [onboarded]);
   if (!onboarded) return <MotionConfig reducedMotion="user"><Bienvenida /></MotionConfig>;
   return <MotionConfig reducedMotion="user">
     <AnimatePresence initial={false} custom={dir}><motion.main key={tab} custom={dir} variants={{ in: (d: number) => ({ x: `${d * 28}%`, opacity: 0 }), on: { x: 0, opacity: 1 }, out: (d: number) => ({ x: `${d * -18}%`, opacity: 0 }) }} initial="in" animate="on" exit="out" transition={{ x: { type: 'spring', stiffness: 380, damping: 40 }, opacity: { duration: 0.16 } }} style={{ position: 'absolute', inset: 0 }}><View /></motion.main></AnimatePresence>

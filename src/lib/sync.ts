@@ -1,20 +1,14 @@
 import { Preferences } from '@capacitor/preferences';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Db, Rec, TableName } from './types';
-import { useApp } from './store';
+import { CLOUD } from './cloud';
+import { emptyDb, useApp } from './store';
 
 /** La app trabaja sin internet; esto solo copia los cambios cuando hay conexión. */
-let client: SupabaseClient | null = null; let forUrl = '';
-export function db(): SupabaseClient | null {
-  const l = useApp.getState().link; if (!l) return null;
-  if (!client || forUrl !== l.url) {
-    client = createClient(l.url, l.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storage: {
-      getItem: async (k) => (await Preferences.get({ key: k })).value, setItem: (k, v) => Preferences.set({ key: k, value: v }), removeItem: (k) => Preferences.remove({ key: k }),
-    } } });
-    forUrl = l.url;
-  }
-  return client;
-}
+let client: SupabaseClient | null = null;
+export const db = () => (client ??= createClient(CLOUD.url, CLOUD.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storage: {
+  getItem: async (k) => (await Preferences.get({ key: k })).value, setItem: (k, v) => Preferences.set({ key: k, value: v }), removeItem: (k) => Preferences.remove({ key: k }),
+} } }));
 export interface Remote { kind: TableName; id: string; data: unknown; deleted: boolean; updated_at: number; synced_at: string }
 /** Mezcla lo que llega: gana el cambio más reciente de cada registro. */
 export function merge(local: Db, incoming: Remote[]): Db {
@@ -33,7 +27,7 @@ let running: Promise<void> | null = null;
 export const syncNow = () => (running ??= run().finally(() => { running = null; }));
 async function run() {
   const c = db(); const s0 = useApp.getState().sync;
-  if (!c || !s0.email || !navigator.onLine) return;
+  if (!s0.email || !navigator.onLine) return;
   const note = (p: Partial<typeof s0>) => useApp.setState((s) => ({ sync: { ...s.sync, ...p } }));
   try {
     const { data: { session } } = await c.auth.getSession();
@@ -57,21 +51,34 @@ async function run() {
   } catch (e) { console.warn('sync', e); note({ error: 'No se pudo respaldar. Tus datos siguen en el celular y se intentará de nuevo.' }); }
 }
 const signedIn = async (email: string) => { useApp.setState((s) => ({ sync: { ...s.sync, email, pushed: 0, pulled: '', error: null } })); await syncNow(); };
-export async function createAccount(email: string, password: string): Promise<string | null> {
-  const c = db(); const l = useApp.getState().link; if (!c || !l) return 'Primero pega tu código de activación.';
+/** Un enlace de un solo uso permite crear la cuenta o cambiar una contraseña olvidada. */
+export async function setPassword(invite: string, email: string, password: string): Promise<string | null> {
   try {
-    const r = await fetch(`${l.url}/functions/v1/activar`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: l.key }, body: JSON.stringify({ invite: l.invite, email, password }) });
+    const r = await fetch(`${CLOUD.url}/functions/v1/activar`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: CLOUD.key }, body: JSON.stringify({ invite, email, password }) });
     if (!r.ok) {
       const { error } = await r.json().catch(() => ({ error: '' }));
-      return error === 'codigo' ? 'Este código ya creó una cuenta. Toca «Ya tengo cuenta».' : error === 'correo' ? 'Revisa el correo.' : error === 'clave' ? 'La contraseña debe tener entre 8 y 72 caracteres.' : 'No se pudo crear la cuenta. Prueba en un minuto.';
+      return error === 'codigo' ? 'Este enlace ya se usó, venció o es de otro correo.' : error === 'correo' ? 'Revisa el correo.' : error === 'clave' ? 'La contraseña debe tener entre 8 y 72 caracteres.' : 'No se pudo guardar. Prueba en un minuto.';
     }
     return signIn(email, password);
   } catch { return 'Sin conexión. Conéctate a internet y prueba otra vez.'; }
 }
 export async function signIn(email: string, password: string): Promise<string | null> {
-  const c = db(); if (!c) return 'Primero pega tu código de activación.';
-  const { error } = await c.auth.signInWithPassword({ email, password });
+  const { error } = await db().auth.signInWithPassword({ email, password });
   if (error) return error.status === 400 ? 'Correo o contraseña incorrectos.' : 'No se pudo entrar. Revisa tu conexión.';
   await signedIn(email.toLowerCase()); return null;
 }
-export async function signOut() { await db()?.auth.signOut({ scope: 'local' }); useApp.setState((s) => ({ sync: { ...s.sync, email: null, error: null } })); }
+export async function changePassword(password: string): Promise<string | null> {
+  const { error } = await db().auth.updateUser({ password });
+  return !error ? null : error.code === 'same_password' ? 'Escribe una contraseña distinta a la actual.' : 'No se pudo cambiar. Cierra sesión, entra otra vez y prueba.';
+}
+/** Cierra la sesión y borra la copia de este equipo, solo si todo ya está en la nube. */
+export async function signOut(): Promise<string | null> {
+  await syncNow(); const { sync, db: d } = useApp.getState();
+  if (sync.error || pending(d, sync.pushed).length) return 'Falta guardar cambios en la nube. Conéctate a internet y prueba otra vez.';
+  await db().auth.signOut({ scope: 'local' });
+  useApp.setState({ db: emptyDb(), plan: null, onboarded: false, sync: { email: null, pushed: 0, pulled: '', at: null, error: null } }); return null;
+}
+/** La clave del horario vive en la nube, visible solo para su dueño. */
+export async function planKey(): Promise<{ key: string; v: number } | null> {
+  const { data } = await db().from('plan_access').select('key,v').maybeSingle(); return data as { key: string; v: number } | null;
+}
