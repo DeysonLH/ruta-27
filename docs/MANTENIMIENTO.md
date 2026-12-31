@@ -21,7 +21,7 @@ La app trae el horario nuevo la próxima vez que se abre con internet.
 ## Cambiar la app
 
 1. `npm test` y `npm run build`.
-2. Sube a `main` y publica en Netlify. Netlify no está conectado al repositorio a propósito: así se publica solo cuando hace falta.
+2. Sube a `main`. Netlify publica solo si cambió la app; el horario, los textos y Android no gastan créditos (regla `ignore` de `netlify.toml`).
 
 La app instalada se actualiza sola al abrirla.
 
